@@ -1,348 +1,734 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src http: https: data:">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17181f">
 <title>NOVA HD Player</title>
+
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  [hidden] { display: none !important; }
-  body { background: #070b16; color: #eef2ff; font: 16px/1.4 sans-serif; padding: 14px; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; min-height: 44px; }
-  .logo { font-size: 24px; font-weight: 800; letter-spacing: 2px; }
-  .logo span { color: #38bdf8; font-size: 13px; margin-left: 8px; }
-  button, input { font: inherit; color: inherit; border-radius: 10px; border: 2px solid #1e293b; background: #111a2e; padding: 10px 14px; scroll-margin: 60px; }
-  button { cursor: pointer; }
-  button:focus-visible, input:focus { outline: none; border-color: #38bdf8; background: #17305a; }
-  .primary { background: #0369a1; border-color: #0369a1; }
-  .danger { color: #fca5a5; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; }
-  .card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #0d1426; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
-  .card small { display: block; color: #94a3b8; }
-  .field { display: block; margin: 12px 0; max-width: 520px; }
-  .field span { display: block; color: #94a3b8; margin-bottom: 4px; }
-  .field input { width: 100%; }
-  [aria-pressed="true"] { background: #075985; border-color: #075985; }
-  .message { color: #fca5a5; margin: 10px 0; }
-  .tools { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-  #search { flex: 1; min-width: 160px; }
-  #categories { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
-  #categories button { flex: none; }
-  #items { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; align-content: start; }
-  .item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; text-align: center; overflow-wrap: anywhere; }
-  .item img { width: 56px; height: 40px; object-fit: contain; }
-  .more { grid-column: 1 / -1; }
-  #confirm { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
-  #confirm > div { background: #0d1426; border-radius: 16px; padding: 22px; max-width: 420px; }
-  #confirm p { margin-bottom: 16px; }
-  /* TV, tablet and landscape phone */
-  @media (min-width: 720px) {
-    body { padding: 24px 40px; }
-    .split { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
-    #categories { flex-direction: column; overflow-x: hidden; overflow-y: auto; max-height: calc(100vh - 170px); position: sticky; top: 8px; padding: 2px; }
-  }
+:root {
+ --bg:#17181f;
+ --panel:#30313a;
+ --accent:#f5df24;
+ --text:#fff;
+ --muted:#aaa;
+ --scale:1;
+}
+*{box-sizing:border-box}
+body {
+ margin:0;background:var(--bg);color:var(--text);
+ font-family:Arial,sans-serif;
+ font-size:calc(15px * var(--scale));
+}
+button,input,select{font:inherit}
+button{cursor:pointer}
+header {
+ background:#101116;padding:16px;
+ display:flex;align-items:center;justify-content:space-between;
+ position:sticky;top:0;z-index:5;
+}
+.logo{font-size:27px;font-weight:900}
+.logo span{color:var(--accent)}
+.icons{display:flex;gap:12px}
+.icons button{background:none;color:white;border:0;font-size:23px}
+.server {
+ background:#496d78;padding:14px;
+}
+.stars{color:#ffd447;font-size:23px}
+.expiry{font-size:12px;margin-top:6px}
+.tabs{display:flex;background:#20212a}
+.tabs button {
+ flex:1;padding:17px 5px;border:0;
+ background:none;color:#aaa;font-weight:bold;
+}
+.tabs button.active {
+ background:#34353e;color:var(--accent);
+}
+.toolbar {
+ display:flex;gap:8px;padding:12px;
+ background:#22232c;
+}
+input,select {
+ background:#343640;color:white;
+ border:1px solid #555;padding:11px;
+ border-radius:8px;min-width:0;
+}
+#search{flex:1;width:50%}
+.layout{display:flex;min-height:70vh}
+.sidebar {
+ width:220px;flex-shrink:0;background:#20212a;
+ padding:10px;
+}
+.category {
+ display:block;width:100%;text-align:left;
+ padding:13px 10px;border:0;
+ background:none;color:white;border-radius:7px;
+}
+.category.active{background:#383944;color:var(--accent)}
+.content{padding:14px;flex:1;min-width:0}
+.heading{display:flex;justify-content:space-between}
+.cards {
+ display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(135px,1fr));
+ gap:13px;margin-top:15px;
+}
+.card {
+ background:var(--panel);border-radius:11px;
+ overflow:hidden;cursor:pointer;
+}
+.poster {
+ width:100%;aspect-ratio:2/3;object-fit:cover;
+ background:#383944;display:block;
+}
+.poster-fallback {
+ aspect-ratio:2/3;display:grid;
+ place-items:center;font-size:35px;color:var(--accent);
+ background:#343540;
+}
+.card p{padding:0 9px;font-size:13px}
+.meta{color:var(--muted);font-size:11px!important}
+.list{display:flex;flex-direction:column}
+.list .card{display:flex;align-items:center}
+.list .poster,.list .poster-fallback {
+ width:75px;height:90px;aspect-ratio:auto;
+}
+.status{padding:12px;color:var(--muted);font-size:12px}
+.overlay {
+ display:none;position:fixed;inset:0;z-index:20;
+ background:#000c;align-items:center;justify-content:center;
+ padding:14px;
+}
+.overlay.show{display:flex}
+.modal {
+ background:#292a34;border:1px solid #555;
+ border-radius:18px;padding:22px;
+ width:min(600px,100%);max-height:90vh;overflow:auto;
+}
+.modal h2{margin-top:0}
+.field{margin:14px 0}
+.field label{display:block;margin-bottom:7px;color:#ddd}
+.field input,.field select{width:100%}
+.primary {
+ background:var(--accent);color:#171717;
+ border:0;padding:14px;border-radius:10px;
+ font-weight:bold;
+}
+.secondary {
+ background:#41434e;color:white;
+ border:0;padding:11px;border-radius:9px;
+}
+.full{width:100%}
+.close{float:right;background:none;border:0;color:white;font-size:24px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.small{font-size:12px;color:var(--muted)}
+video{width:100%;background:black;max-height:65vh}
+.detail{display:grid;grid-template-columns:110px 1fr;gap:14px}
+.detail img{width:100%;border-radius:8px}
+.episode{padding:10px;background:#393b45;margin:8px 0;display:flex;justify-content:space-between;gap:8px}
+@media(max-width:650px){
+ .layout{display:block}
+ .sidebar{width:100%;display:flex;overflow:auto;max-height:125px}
+ .category{white-space:nowrap;width:auto}
+ .content{padding:10px}
+ .cards{grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:9px}
+ .logo{font-size:21px}
+}
 </style>
 </head>
+
 <body>
+
 <header>
-  <div class="logo">NOVA<span>HD PLAYER</span></div>
-  <button id="add" class="primary">+ Add account</button>
-  <button id="back" hidden>Back</button>
+ <div class="logo">NOVA<span>▶</span></div>
+ <div class="icons">
+  <button onclick="search.focus()">⌕</button>
+  <button onclick="toggleView()">▦</button>
+  <button onclick="account()">▤</button>
+  <button onclick="settings()">⚙</button>
+ </div>
 </header>
 
-<main>
-  <section id="accounts">
-    <p id="empty">No accounts yet. Choose "Add account" to begin.</p>
-    <div id="accountList"></div>
-  </section>
+<div class="server">
+ <div class="stars">★ ★ ★ ★ ✦ ★ ★ ✦ ★ ★ ✦ ★</div>
+ <div id="serverLabel">Not Connected</div>
+ <div class="expiry" id="expiry">Account expiry: —</div>
+ <button class="secondary" onclick="openModal('login')">⌄ Connection</button>
+</div>
 
-  <section id="form" hidden>
-    <div class="row">
-      <button id="typeXtream">Xtream login</button>
-      <button id="typeM3u">M3U link</button>
-    </div>
-    <label class="field"><span>Account name</span><input id="name" type="text" autocomplete="off"></label>
-    <label class="field"><span id="urlLabel">Server address</span><input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-    <div id="login">
-      <label class="field"><span>Username</span><input id="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-      <label class="field"><span>Password</span><input id="password" type="password" autocomplete="off"></label>
-    </div>
-    <p id="formError" class="message"></p>
-    <div class="row">
-      <button id="save" class="primary">Save</button>
-      <button id="cancel">Cancel</button>
-    </div>
-  </section>
+<nav class="tabs">
+ <button class="active" onclick="changeTab('live',this)">Channels</button>
+ <button onclick="changeTab('movies',this)">Movies</button>
+ <button onclick="changeTab('series',this)">Series</button>
+</nav>
 
-  <section id="browse" hidden>
-    <div class="tools">
-      <div id="tabs" class="row">
-        <button id="tabLive">Live TV</button>
-        <button id="tabMovie">Movies</button>
-      </div>
-      <input id="search" type="text" placeholder="Search" autocomplete="off">
-    </div>
-    <p id="status"></p>
-    <button id="retry" hidden>Try again</button>
-    <div class="split">
-      <nav id="categories"></nav>
-      <div id="items"></div>
-    </div>
-  </section>
-</main>
+<div class="toolbar">
+ <select id="sort" onchange="render()">
+  <option value="az">A-Z</option>
+  <option value="za">Z-A</option>
+ </select>
+ <input id="search" placeholder="Search channels / movies..." oninput="render()">
+ <button class="secondary" onclick="loadData()">↻</button>
+</div>
 
-<div id="confirm" hidden>
-  <div>
-    <p id="confirmText"></p>
-    <div class="row">
-      <button id="confirmNo">Cancel</button>
-      <button id="confirmYes" class="danger">Delete</button>
-    </div>
+<div class="layout">
+ <aside class="sidebar" id="categories">
+  <button class="category active">All Categories</button>
+ </aside>
+ <main class="content">
+  <div class="heading">
+   <h3 id="heading">Channels</h3>
+   <span id="count">0</span>
   </div>
+  <div class="cards" id="cards">
+   <p>Connect your authorized account to load content.</p>
+  </div>
+  <div class="status" id="status">Ready</div>
+ </main>
+</div>
+
+<!-- LOGIN -->
+<div class="overlay show" id="login">
+ <div class="modal">
+  <button class="close" onclick="closeModal('login')">×</button>
+  <h2>Connect Account</h2>
+  <p class="small">Enter Xtream Codes details supplied by your IPTV provider.</p>
+
+  <div class="field">
+   <label>Server URL</label>
+   <input id="server" placeholder="http://server:8080">
+  </div>
+  <div class="field">
+   <label>Username</label>
+   <input id="username" autocomplete="username">
+  </div>
+  <div class="field">
+   <label>Password</label>
+   <input id="password" type="password" autocomplete="current-password">
+  </div>
+  <label><input type="checkbox" id="remember"> Remember account</label>
+  <br><br>
+  <button class="primary full" onclick="connect()">CONNECT</button>
+  <p class="small" id="loginError"></p>
+ </div>
+</div>
+
+<!-- ACCOUNT -->
+<div class="overlay" id="accountModal">
+ <div class="modal">
+  <button class="close" onclick="closeModal('accountModal')">×</button>
+  <h2>Account Details</h2>
+  <div id="accountInfo"></div>
+  <button class="primary full" onclick="closeModal('accountModal');openModal('login')">EDIT CONNECTION</button>
+ </div>
+</div>
+
+<!-- SETTINGS -->
+<div class="overlay" id="settingsModal">
+ <div class="modal">
+  <button class="close" onclick="closeModal('settingsModal')">×</button>
+  <h2>Appearance Settings</h2>
+
+  <div class="field">
+   <label>Theme</label>
+   <select id="theme" onchange="changeTheme()">
+    <option value="dark">NOVA Dark</option>
+    <option value="blue">Midnight Blue</option>
+    <option value="purple">Purple Neon</option>
+    <option value="light">Light</option>
+   </select>
+  </div>
+  <div class="field">
+   <label>Accent Color</label>
+   <input type="color" id="accent" value="#f5df24" onchange="changeAccent()">
+  </div>
+  <div class="field">
+   <label>Player Size</label>
+   <input type="range" min="75" max="130" value="100" id="size"
+    oninput="document.documentElement.style.setProperty('--scale',this.value/100)">
+  </div>
+  <div class="field">
+   <label>Thumbnail Size</label>
+   <select id="thumb" onchange="changeThumb()">
+    <option value="135">Normal</option>
+    <option value="105">Small</option>
+    <option value="180">Large</option>
+   </select>
+  </div>
+  <button class="primary full" onclick="saveSettings()">SAVE SETTINGS</button>
+ </div>
+</div>
+
+<!-- MOVIE DETAILS -->
+<div class="overlay" id="detailModal">
+ <div class="modal">
+  <button class="close" onclick="closeModal('detailModal')">×</button>
+  <h2 id="detailTitle">Details</h2>
+  <div id="detailBody"></div>
+ </div>
 </div>
 
 <script>
-const $ = id => document.getElementById(id);
-const PAGE = 60;
-let view = 'accounts', account = null, editingId = '', formType = 'xtream';
-let section = 'live', category = '', shown = 0, total = 0, requestId = 0, deleteId = '', searchTimer;
+const $=id=>document.getElementById(id);
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text; // never innerHTML: names come from servers
-  return node;
+let state={
+ server:'',username:'',password:'',
+ type:'live',items:[],categories:[],
+ category:'',account:null,connected:false,
+ view:'grid'
+};
+
+const search=$('search');
+
+function openModal(id){$(id).classList.add('show')}
+function closeModal(id){$(id).classList.remove('show')}
+
+function cleanServer(s){
+ s=s.trim().replace(/\/+$/,'');
+ if(!/^https?:\/\//i.test(s))
+  throw Error('Server URL must start with http:// or https://');
+ new URL(s);
+ return s;
 }
 
-function button(text, className, onClick) {
-  const node = element('button', className, text);
-  node.addEventListener('click', onClick);
-  return node;
+function expiryDate(value){
+ if(value===undefined||value===null||value===''||value==='0')
+  return 'Not supplied / Unlimited';
+
+ let n=Number(value);
+ if(!Number.isFinite(n))return 'Unknown';
+
+ if(n<1e12)n*=1000;
+
+ let d=new Date(n);
+ if(isNaN(d.getTime()))return 'Invalid date';
+
+ return d.toLocaleString(undefined,{
+  year:'numeric',month:'long',day:'2-digit',
+  hour:'2-digit',minute:'2-digit'
+ });
 }
 
-function showView(name) {
-  view = name;
-  ['accounts', 'form', 'browse'].forEach(id => $(id).hidden = id !== name);
-  $('add').hidden = name !== 'accounts';
-  $('back').hidden = name === 'accounts';
-  window.scrollTo(0, 0);
+function apiURL(extra=''){
+ let q=new URLSearchParams({
+  username:state.username,
+  password:state.password
+ });
+ if(extra){
+  new URLSearchParams(extra).forEach((v,k)=>q.set(k,v));
+ }
+ return state.server+'/player_api.php?'+q.toString();
 }
 
-/* ---------- Accounts ---------- */
-function showAccounts() {
-  requestId++;
-  showView('accounts');
-  const accounts = JSON.parse(NovaBridge.getAccounts());
-  const list = $('accountList');
-  list.textContent = '';
-  accounts.forEach(a => {
-    const card = element('div', 'card');
-    const info = element('div');
-    info.append(element('strong', '', a.name),
-      element('small', '', a.type === 'xtream' ? 'Xtream · ' + a.username : 'M3U playlist'));
-    const actions = element('div', 'row');
-    actions.append(
-      button('Open', 'primary', () => openAccount(a)),
-      button('Edit', '', () => showForm(a)),
-      button('Delete', 'danger', () => askDelete(a)));
-    card.append(info, actions);
-    list.append(card);
-  });
-  $('empty').hidden = accounts.length > 0;
-  (list.querySelector('button') || $('add')).focus();
+/* Browser API. A normal browser may be blocked by provider CORS.
+   For APK use a secure native Android WebView bridge. */
+async function api(extra=''){
+ let r=await fetch(apiURL(extra));
+ if(!r.ok)throw Error('HTTP '+r.status);
+ let data=await r.json();
+
+ if(data.user_info && Number(data.user_info.auth)===0)
+  throw Error('Invalid username or password');
+
+ return data;
 }
 
-function askDelete(a) {
-  deleteId = a.id;
-  $('confirmText').textContent = 'Delete the account "' + a.name + '"?';
-  $('confirm').hidden = false;
-  $('confirmNo').focus();
-}
+async function connect(){
+ try{
+  state.server=cleanServer($('server').value);
+  state.username=$('username').value.trim();
+  state.password=$('password').value;
 
-/* ---------- Add / edit ---------- */
-function setType(type) {
-  formType = type;
-  $('typeXtream').setAttribute('aria-pressed', type === 'xtream');
-  $('typeM3u').setAttribute('aria-pressed', type === 'm3u');
-  $('login').hidden = type !== 'xtream';
-  $('urlLabel').textContent = type === 'xtream' ? 'Server address (http://host:port)' : 'M3U playlist link';
-}
+  if(!state.username||!state.password)
+   throw Error('Enter username and password');
 
-function showForm(a) {
-  editingId = a ? a.id : '';
-  showView('form');
-  setType(a ? a.type : 'xtream');
-  $('name').value = a ? a.name : '';
-  $('url').value = a ? a.url : '';
-  $('username').value = a ? a.username : '';
-  $('password').value = '';
-  $('password').placeholder = a && a.type === 'xtream' ? 'Leave blank to keep the saved password' : '';
-  $('formError').textContent = '';
-  $('typeXtream').focus();
-}
+  $('loginError').textContent='Connecting...';
 
-function save() {
-  const error = NovaBridge.saveAccount(JSON.stringify({
-    id: editingId, type: formType, name: $('name').value, url: $('url').value,
-    username: $('username').value, password: $('password').value
-  }));
-  if (error) $('formError').textContent = error;
-  else showAccounts();
-}
+  let data=await api();
 
-/* ---------- Browse ---------- */
-function openAccount(a) {
-  account = a;
-  section = 'live';
-  showView('browse');
-  $('tabs').hidden = a.type !== 'xtream';
-  loadSection();
-}
+  if(!data.user_info)throw Error('Invalid provider response');
 
-function loadSection() {
-  category = '';
-  $('search').value = '';
-  $('categories').textContent = '';
-  $('items').textContent = '';
-  $('retry').hidden = true;
-  $('status').textContent = 'Loading…';
-  $('tabLive').setAttribute('aria-pressed', section === 'live');
-  $('tabMovie').setAttribute('aria-pressed', section === 'movie');
-  NovaBridge.load(++requestId, account.id, section);
-  $('back').focus();
-}
+  state.account=data.user_info;
+  state.connected=true;
 
-window.onLoaded = (id, error) => {
-  if (id !== requestId || view !== 'browse') return;
-  if (error) {
-    $('status').textContent = error;
-    $('retry').hidden = false;
-    $('retry').focus();
-    return;
+  if($('remember').checked){
+   localStorage.setItem('novaLogin',JSON.stringify({
+    server:state.server,username:state.username,
+    password:state.password
+   }));
   }
+
+  $('serverLabel').textContent=state.server;
+  $('expiry').textContent='Account expiry: '+
+   expiryDate(data.user_info.exp_date);
+
+  closeModal('login');
+  $('loginError').textContent='';
+  await loadData();
+
+ }catch(e){
+  $('loginError').textContent='Connection failed: '+e.message;
+ }
+}
+
+function config(){
+ return {
+  live:['get_live_categories','get_live_streams','Channels'],
+  movies:['get_vod_categories','get_vod_streams','Movies'],
+  series:['get_series_categories','get_series','Series']
+ }[state.type];
+}
+
+async function loadData(){
+ if(!state.connected)return;
+
+ try{
+  $('status').textContent='Loading categories...';
+
+  let cfg=config();
+  state.categories=await api('action='+cfg[0]);
+
+  if(!Array.isArray(state.categories))state.categories=[];
+
   renderCategories();
-  renderItems(true);
-  const first = $('items').querySelector('button');
-  if (first) first.focus();
-};
+  await loadItems();
 
-function renderCategories() {
-  const box = $('categories');
-  box.textContent = '';
-  ['', ...JSON.parse(NovaBridge.getCategories())].forEach(name => {
-    const chip = button(name || 'All', '', () => {
-      category = name;
-      [...box.children].forEach(c => c.setAttribute('aria-pressed', c === chip));
-      renderItems(true);
-    });
-    chip.setAttribute('aria-pressed', name === category);
-    box.append(chip);
-  });
+ }catch(e){
+  $('status').textContent='Error: '+e.message;
+ }
 }
 
-function renderItems(reset) {
-  const box = $('items');
-  if (reset) { box.textContent = ''; shown = 0; }
-  const more = box.querySelector('.more');
-  if (more) more.remove();
-  const data = JSON.parse(NovaBridge.getItems(category, $('search').value.trim(), shown, PAGE));
-  total = data.total;
-  data.items.forEach(channel => {
-    const tile = button('', 'item', () => NovaBridge.play(channel.i));
-    tile.dataset.index = channel.i;
-    if (channel.logo) {
-      const image = element('img');
-      image.loading = 'lazy';
-      image.alt = '';
-      image.addEventListener('error', () => image.remove());
-      image.src = channel.logo;
-      tile.append(image);
-    }
-    tile.append(element('span', '', channel.name));
-    box.append(tile);
-  });
-  shown += data.items.length;
-  if (shown < total) box.append(button('Show more', 'more', () => renderItems(false)));
-  $('status').textContent = total ? total + ' items' : 'Nothing found';
+async function loadItems(){
+ let cfg=config();
+ try{
+  let extra='action='+cfg[1];
+  if(state.category)
+   extra+='&category_id='+encodeURIComponent(state.category);
+
+  let data=await api(extra);
+  state.items=Array.isArray(data)?data:[];
+  render();
+
+  $('status').textContent='Loaded '+state.items.length+' items';
+
+ }catch(e){
+  $('status').textContent='Loading error: '+e.message;
+ }
 }
 
-/* ---------- Back button and TV remote ---------- */
-window.novaBack = () => {
-  if (!$('confirm').hidden) { $('confirm').hidden = true; showAccounts(); return true; }
-  if (view !== 'accounts') { showAccounts(); return true; }
-  return false;
-};
+function renderCategories(){
+ let root=$('categories');
+ root.innerHTML='';
 
-// Move focus to the nearest control in the direction pressed on the remote.
-function move(key) {
-  const scope = $('confirm').hidden ? document : $('confirm');
-  const list = [...scope.querySelectorAll('button, input')].filter(n => n.getClientRects().length);
-  const current = document.activeElement;
-  if (!list.includes(current)) { if (list[0]) list[0].focus(); return; }
-  const a = current.getBoundingClientRect();
-  const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
-  const sign = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
-  let best = null, bestScore = Infinity;
-  for (const node of list) {
-    if (node === current) continue;
-    const b = node.getBoundingClientRect();
-    const dx = (b.left + b.right - a.left - a.right) / 2;
-    const dy = (b.top + b.bottom - a.top - a.bottom) / 2;
-    if ((horizontal ? dx : dy) * sign <= 2) continue;
-    const gap = horizontal
-      ? Math.max(0, sign > 0 ? b.left - a.right : a.left - b.right)
-      : Math.max(0, sign > 0 ? b.top - a.bottom : a.top - b.bottom);
-    const cross = horizontal
-      ? Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom))
-      : Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right));
-    const score = gap + cross * 4 + Math.abs(horizontal ? dy : dx) * 0.2;
-    if (score < bestScore) { best = node; bestScore = score; }
+ let all=document.createElement('button');
+ all.className='category'+(!state.category?' active':'');
+ all.textContent='All Categories';
+ all.onclick=()=>{
+  state.category='';
+  renderCategories();
+  loadItems();
+ };
+ root.append(all);
+
+ state.categories.forEach(c=>{
+  let b=document.createElement('button');
+  b.className='category'+
+   (state.category==c.category_id?' active':'');
+  b.textContent=c.category_name;
+  b.onclick=()=>{
+   state.category=String(c.category_id);
+   renderCategories();
+   loadItems();
+  };
+  root.append(b);
+ });
+}
+
+function nameOf(x){return x.name||x.title||'Untitled'}
+function imageOf(x){
+ return x.stream_icon||x.cover||x.movie_image||'';
+}
+
+function render(){
+ let root=$('cards');
+ root.innerHTML='';
+ root.className='cards '+(state.view==='list'?'list':'');
+
+ let q=search.value.toLowerCase();
+ let arr=state.items.filter(x=>nameOf(x).toLowerCase().includes(q));
+
+ arr.sort((a,b)=>{
+  let c=nameOf(a).localeCompare(nameOf(b));
+  return $('sort').value==='za'?-c:c;
+ });
+
+ $('count').textContent=arr.length+' Items';
+
+ if(!arr.length){
+  root.textContent='No content available';
+  return;
+ }
+
+ arr.forEach(item=>{
+  let card=document.createElement('div');
+  card.className='card';
+
+  let img=imageOf(item);
+
+  if(img){
+   let image=document.createElement('img');
+   image.className='poster';
+   image.src=img;
+   image.alt=nameOf(item);
+   image.loading='lazy';
+   image.onerror=()=>{
+    let f=document.createElement('div');
+    f.className='poster-fallback';
+    f.textContent='▶';
+    image.replaceWith(f);
+   };
+   card.append(image);
+  }else{
+   let f=document.createElement('div');
+   f.className='poster-fallback';
+   f.textContent=state.type==='live'?'📺':'▶';
+   card.append(f);
   }
-  if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+
+  let p=document.createElement('p');
+  p.textContent=nameOf(item);
+  card.append(p);
+
+  let meta=document.createElement('p');
+  meta.className='meta';
+  meta.textContent=state.type.toUpperCase();
+  card.append(meta);
+
+  card.onclick=()=>openItem(item);
+  root.append(card);
+ });
 }
 
-document.addEventListener('keydown', event => {
-  const current = document.activeElement;
-  const typing = current && current.tagName === 'INPUT';
-  if (event.key.startsWith('Arrow')) {
-    // Inside a text box, left/right moves the cursor until it reaches an end.
-    if (typing && event.key === 'ArrowLeft' && current.selectionStart > 0) return;
-    if (typing && event.key === 'ArrowRight' && current.selectionStart < current.value.length) return;
-    event.preventDefault();
-    move(event.key);
-  } else if (event.key === 'Enter' && typing) {
-    NovaBridge.showKeyboard();
+function streamURL(item){
+ let id=item.stream_id??item.series_id;
+ if(id===undefined)throw Error('Missing stream ID');
+
+ let kind=state.type==='live'?'live':
+  state.type==='movies'?'movie':'series';
+
+ let ext=state.type==='live'?'ts':
+  item.container_extension||'mp4';
+
+ return state.server+'/'+kind+'/'+
+  encodeURIComponent(state.username)+'/'+
+  encodeURIComponent(state.password)+'/'+
+  id+'.'+ext;
+}
+
+function openItem(item){
+ if(state.type==='series'){
+  showSeries(item);
+  return;
+ }
+
+ let url;
+ try{url=streamURL(item)}
+ catch(e){alert(e.message);return}
+
+ $('detailTitle').textContent=nameOf(item);
+ $('detailBody').innerHTML='';
+
+ let img=imageOf(item);
+ let box=document.createElement('div');
+ box.className='detail';
+
+ if(img){
+  let image=document.createElement('img');
+  image.src=img;
+  image.alt=nameOf(item);
+  box.append(image);
+ }
+
+ let info=document.createElement('div');
+ let p=document.createElement('p');
+ p.textContent=item.plot||'Select play to start playback';
+
+ let play=document.createElement('button');
+ play.className='primary';
+ play.textContent='▶ PLAY';
+ play.onclick=()=>playStream(url);
+
+ let download=document.createElement('a');
+ download.className='secondary';
+ download.href=url;
+ download.target='_blank';
+ download.rel='noopener';
+ download.textContent='OPEN STREAM';
+
+ info.append(p,play,download);
+ box.append(info);
+
+ $('detailBody').append(box);
+ openModal('detailModal');
+}
+
+function playStream(url){
+ let video=document.createElement('video');
+ video.controls=true;
+ video.autoplay=true;
+ video.playsInline=true;
+ video.src=url;
+ video.style.width='100%';
+
+ $('detailBody').append(video);
+ video.play().catch(()=>{});
+}
+
+async function showSeries(item){
+ openModal('detailModal');
+ $('detailTitle').textContent=nameOf(item);
+ $('detailBody').textContent='Loading episodes...';
+
+ try{
+  let data=await api('action=get_series_info&series_id='+item.series_id);
+  $('detailBody').innerHTML='';
+
+  let seasons=data.episodes||{};
+
+  Object.keys(seasons).forEach(season=>{
+   let h=document.createElement('h3');
+   h.textContent='Season '+season;
+   $('detailBody').append(h);
+
+   seasons[season].forEach(ep=>{
+    let row=document.createElement('div');
+    row.className='episode';
+
+    let title=document.createElement('span');
+    title.textContent=ep.title||ep.name;
+
+    let btn=document.createElement('button');
+    btn.className='primary';
+    btn.textContent='PLAY';
+    btn.onclick=()=>{
+     let url=state.server+'/series/'+
+      encodeURIComponent(state.username)+'/'+
+      encodeURIComponent(state.password)+'/'+
+      ep.id+'.'+(ep.container_extension||'mp4');
+     playStream(url);
+    };
+
+    row.append(title,btn);
+    $('detailBody').append(row);
+   });
+  });
+
+ }catch(e){
+  $('detailBody').textContent=e.message;
+ }
+}
+
+function changeTab(type,button){
+ state.type=type;
+ state.category='';
+ document.querySelectorAll('.tabs button')
+  .forEach(b=>b.classList.remove('active'));
+ button.classList.add('active');
+
+ $('heading').textContent=config()[2];
+ loadData();
+}
+
+function toggleView(){
+ state.view=state.view==='grid'?'list':'grid';
+ render();
+}
+
+function account(){
+ let u=state.account||{};
+ let expiry=expiryDate(u.exp_date);
+
+ $('accountInfo').innerHTML='';
+ [
+  ['Server',state.server],
+  ['Username',state.username],
+  ['Status',state.connected?'Active':'Not connected'],
+  ['Expiry date',expiry],
+  ['Active connections',u.active_cons||'Not supplied'],
+  ['Maximum connections',u.max_connections||'Not supplied']
+ ].forEach(([k,v])=>{
+  let p=document.createElement('p');
+  p.textContent=k+': '+v;
+  $('accountInfo').append(p);
+ });
+ openModal('accountModal');
+}
+
+function settings(){openModal('settingsModal')}
+
+function changeTheme(){
+ let themes={
+  dark:['#17181f','#30313a','#fff'],
+  blue:['#101c2d','#203651','#fff'],
+  purple:['#1c102c','#38234f','#fff'],
+  light:['#eeeef3','#fff','#20212a']
+ };
+ let t=themes[$('theme').value];
+ document.documentElement.style.setProperty('--bg',t[0]);
+ document.documentElement.style.setProperty('--panel',t[1]);
+ document.documentElement.style.setProperty('--text',t[2]);
+}
+
+function changeAccent(){
+ document.documentElement.style.setProperty('--accent',$('accent').value);
+}
+
+function changeThumb(){
+ $('cards').style.gridTemplateColumns=
+ 'repeat(auto-fill,minmax('+$('thumb').value+'px,1fr))';
+}
+
+function saveSettings(){
+ let s={
+  theme:$('theme').value,
+  accent:$('accent').value,
+  size:$('size').value,
+  thumb:$('thumb').value
+ };
+ localStorage.setItem('novaSettings',JSON.stringify(s));
+ closeModal('settingsModal');
+}
+
+function loadSaved(){
+ try{
+  let c=JSON.parse(localStorage.getItem('novaLogin')||'null');
+  if(c){
+   $('server').value=c.server||'';
+   $('username').value=c.username||'';
+   $('password').value=c.password||'';
+   $('remember').checked=true;
   }
+
+  let s=JSON.parse(localStorage.getItem('novaSettings')||'null');
+  if(s){
+   $('theme').value=s.theme||'dark';
+   $('accent').value=s.accent||'#f5df24';
+   $('size').value=s.size||100;
+   $('thumb').value=s.thumb||135;
+   document.documentElement.style.setProperty('--scale',s.size/100);
+   changeTheme();changeAccent();changeThumb();
+  }
+ }catch(e){}
+}
+
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')
+  document.querySelectorAll('.overlay')
+   .forEach(x=>x.classList.remove('show'));
 });
 
-// On TV, reaching the last tiles loads the next page.
-$('items').addEventListener('focusin', event => {
-  const index = Number(event.target.dataset.index);
-  if (shown < total && index >= shown - 6) renderItems(false);
-});
-
-$('add').addEventListener('click', () => showForm(null));
-$('back').addEventListener('click', showAccounts);
-$('cancel').addEventListener('click', showAccounts);
-$('save').addEventListener('click', save);
-$('typeXtream').addEventListener('click', () => setType('xtream'));
-$('typeM3u').addEventListener('click', () => setType('m3u'));
-$('confirmNo').addEventListener('click', () => { $('confirm').hidden = true; showAccounts(); });
-$('confirmYes').addEventListener('click', () => {
-  NovaBridge.deleteAccount(deleteId);
-  $('confirm').hidden = true;
-  showAccounts();
-});
-$('tabLive').addEventListener('click', () => { section = 'live'; loadSection(); });
-$('tabMovie').addEventListener('click', () => { section = 'movie'; loadSection(); });
-$('retry').addEventListener('click', loadSection);
-$('search').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => renderItems(true), 250);
-});
-
-showAccounts();
+loadSaved();
 </script>
 </body>
 </html>
