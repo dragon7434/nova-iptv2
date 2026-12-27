@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src http: https: data:">
+<title>NOVA HD Player</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body { background: #070b16; color: #eef2ff; font: 16px/1.4 sans-serif; padding: 14px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; min-height: 44px; }
+  .logo { font-size: 24px; font-weight: 800; letter-spacing: 2px; }
+  .logo span { color: #38bdf8; font-size: 13px; margin-left: 8px; }
+  button, input { font: inherit; color: inherit; border-radius: 10px; border: 2px solid #1e293b; background: #111a2e; padding: 10px 14px; scroll-margin: 60px; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus { outline: none; border-color: #38bdf8; background: #17305a; }
+  .primary { background: #0369a1; border-color: #0369a1; }
+  .danger { color: #fca5a5; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #0d1426; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+  .card small { display: block; color: #94a3b8; }
+  .field { display: block; margin: 12px 0; max-width: 520px; }
+  .field span { display: block; color: #94a3b8; margin-bottom: 4px; }
+  .field input { width: 100%; }
+  [aria-pressed="true"] { background: #075985; border-color: #075985; }
+  .message { color: #fca5a5; margin: 10px 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  #search { flex: 1; min-width: 160px; }
+  #categories { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px; }
+  #categories button { flex: none; }
+  #items { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; align-content: start; }
+  .item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; text-align: center; overflow-wrap: anywhere; }
+  .item img { width: 56px; height: 40px; object-fit: contain; }
+  .more { grid-column: 1 / -1; }
+  #confirm { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  #confirm > div { background: #0d1426; border-radius: 16px; padding: 22px; max-width: 420px; }
+  #confirm p { margin-bottom: 16px; }
+  /* TV, tablet and landscape phone */
+  @media (min-width: 720px) {
+    body { padding: 24px 40px; }
+    .split { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
+    #categories { flex-direction: column; overflow-x: hidden; overflow-y: auto; max-height: calc(100vh - 170px); position: sticky; top: 8px; padding: 2px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">NOVA<span>HD PLAYER</span></div>
+  <button id="add" class="primary">+ Add account</button>
+  <button id="back" hidden>Back</button>
+</header>
+
+<main>
+  <section id="accounts">
+    <p id="empty">No accounts yet. Choose "Add account" to begin.</p>
+    <div id="accountList"></div>
+  </section>
+
+  <section id="form" hidden>
+    <div class="row">
+      <button id="typeXtream">Xtream login</button>
+      <button id="typeM3u">M3U link</button>
+    </div>
+    <label class="field"><span>Account name</span><input id="name" type="text" autocomplete="off"></label>
+    <label class="field"><span id="urlLabel">Server address</span><input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <div id="login">
+      <label class="field"><span>Username</span><input id="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <label class="field"><span>Password</span><input id="password" type="password" autocomplete="off"></label>
+    </div>
+    <p id="formError" class="message"></p>
+    <div class="row">
+      <button id="save" class="primary">Save</button>
+      <button id="cancel">Cancel</button>
+    </div>
+  </section>
+
+  <section id="browse" hidden>
+    <div class="tools">
+      <div id="tabs" class="row">
+        <button id="tabLive">Live TV</button>
+        <button id="tabMovie">Movies</button>
+      </div>
+      <input id="search" type="text" placeholder="Search" autocomplete="off">
+    </div>
+    <p id="status"></p>
+    <button id="retry" hidden>Try again</button>
+    <div class="split">
+      <nav id="categories"></nav>
+      <div id="items"></div>
+    </div>
+  </section>
+</main>
+
+<div id="confirm" hidden>
+  <div>
+    <p id="confirmText"></p>
+    <div class="row">
+      <button id="confirmNo">Cancel</button>
+      <button id="confirmYes" class="danger">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const PAGE = 60;
+let view = 'accounts', account = null, editingId = '', formType = 'xtream';
+let section = 'live', category = '', shown = 0, total = 0, requestId = 0, deleteId = '', searchTimer;
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text; // never innerHTML: names come from servers
+  return node;
+}
+
+function button(text, className, onClick) {
+  const node = element('button', className, text);
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function showView(name) {
+  view = name;
+  ['accounts', 'form', 'browse'].forEach(id => $(id).hidden = id !== name);
+  $('add').hidden = name !== 'accounts';
+  $('back').hidden = name === 'accounts';
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Accounts ---------- */
+function showAccounts() {
+  requestId++;
+  showView('accounts');
+  const accounts = JSON.parse(NovaBridge.getAccounts());
+  const list = $('accountList');
+  list.textContent = '';
+  accounts.forEach(a => {
+    const card = element('div', 'card');
+    const info = element('div');
+    info.append(element('strong', '', a.name),
+      element('small', '', a.type === 'xtream' ? 'Xtream · ' + a.username : 'M3U playlist'));
+    const actions = element('div', 'row');
+    actions.append(
+      button('Open', 'primary', () => openAccount(a)),
+      button('Edit', '', () => showForm(a)),
+      button('Delete', 'danger', () => askDelete(a)));
+    card.append(info, actions);
+    list.append(card);
+  });
+  $('empty').hidden = accounts.length > 0;
+  (list.querySelector('button') || $('add')).focus();
+}
+
+function askDelete(a) {
+  deleteId = a.id;
+  $('confirmText').textContent = 'Delete the account "' + a.name + '"?';
+  $('confirm').hidden = false;
+  $('confirmNo').focus();
+}
+
+/* ---------- Add / edit ---------- */
+function setType(type) {
+  formType = type;
+  $('typeXtream').setAttribute('aria-pressed', type === 'xtream');
+  $('typeM3u').setAttribute('aria-pressed', type === 'm3u');
+  $('login').hidden = type !== 'xtream';
+  $('urlLabel').textContent = type === 'xtream' ? 'Server address (http://host:port)' : 'M3U playlist link';
+}
+
+function showForm(a) {
+  editingId = a ? a.id : '';
+  showView('form');
+  setType(a ? a.type : 'xtream');
+  $('name').value = a ? a.name : '';
+  $('url').value = a ? a.url : '';
+  $('username').value = a ? a.username : '';
+  $('password').value = '';
+  $('password').placeholder = a && a.type === 'xtream' ? 'Leave blank to keep the saved password' : '';
+  $('formError').textContent = '';
+  $('typeXtream').focus();
+}
+
+function save() {
+  const error = NovaBridge.saveAccount(JSON.stringify({
+    id: editingId, type: formType, name: $('name').value, url: $('url').value,
+    username: $('username').value, password: $('password').value
+  }));
+  if (error) $('formError').textContent = error;
+  else showAccounts();
+}
+
+/* ---------- Browse ---------- */
+function openAccount(a) {
+  account = a;
+  section = 'live';
+  showView('browse');
+  $('tabs').hidden = a.type !== 'xtream';
+  loadSection();
+}
+
+function loadSection() {
+  category = '';
+  $('search').value = '';
+  $('categories').textContent = '';
+  $('items').textContent = '';
+  $('retry').hidden = true;
+  $('status').textContent = 'Loading…';
+  $('tabLive').setAttribute('aria-pressed', section === 'live');
+  $('tabMovie').setAttribute('aria-pressed', section === 'movie');
+  NovaBridge.load(++requestId, account.id, section);
+  $('back').focus();
+}
+
+window.onLoaded = (id, error) => {
+  if (id !== requestId || view !== 'browse') return;
+  if (error) {
+    $('status').textContent = error;
+    $('retry').hidden = false;
+    $('retry').focus();
+    return;
+  }
+  renderCategories();
+  renderItems(true);
+  const first = $('items').querySelector('button');
+  if (first) first.focus();
+};
+
+function renderCategories() {
+  const box = $('categories');
+  box.textContent = '';
+  ['', ...JSON.parse(NovaBridge.getCategories())].forEach(name => {
+    const chip = button(name || 'All', '', () => {
+      category = name;
+      [...box.children].forEach(c => c.setAttribute('aria-pressed', c === chip));
+      renderItems(true);
+    });
+    chip.setAttribute('aria-pressed', name === category);
+    box.append(chip);
+  });
+}
+
+function renderItems(reset) {
+  const box = $('items');
+  if (reset) { box.textContent = ''; shown = 0; }
+  const more = box.querySelector('.more');
+  if (more) more.remove();
+  const data = JSON.parse(NovaBridge.getItems(category, $('search').value.trim(), shown, PAGE));
+  total = data.total;
+  data.items.forEach(channel => {
+    const tile = button('', 'item', () => NovaBridge.play(channel.i));
+    tile.dataset.index = channel.i;
+    if (channel.logo) {
+      const image = element('img');
+      image.loading = 'lazy';
+      image.alt = '';
+      image.addEventListener('error', () => image.remove());
+      image.src = channel.logo;
+      tile.append(image);
+    }
+    tile.append(element('span', '', channel.name));
+    box.append(tile);
+  });
+  shown += data.items.length;
+  if (shown < total) box.append(button('Show more', 'more', () => renderItems(false)));
+  $('status').textContent = total ? total + ' items' : 'Nothing found';
+}
+
+/* ---------- Back button and TV remote ---------- */
+window.novaBack = () => {
+  if (!$('confirm').hidden) { $('confirm').hidden = true; showAccounts(); return true; }
+  if (view !== 'accounts') { showAccounts(); return true; }
+  return false;
+};
+
+// Move focus to the nearest control in the direction pressed on the remote.
+function move(key) {
+  const scope = $('confirm').hidden ? document : $('confirm');
+  const list = [...scope.querySelectorAll('button, input')].filter(n => n.getClientRects().length);
+  const current = document.activeElement;
+  if (!list.includes(current)) { if (list[0]) list[0].focus(); return; }
+  const a = current.getBoundingClientRect();
+  const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+  const sign = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1;
+  let best = null, bestScore = Infinity;
+  for (const node of list) {
+    if (node === current) continue;
+    const b = node.getBoundingClientRect();
+    const dx = (b.left + b.right - a.left - a.right) / 2;
+    const dy = (b.top + b.bottom - a.top - a.bottom) / 2;
+    if ((horizontal ? dx : dy) * sign <= 2) continue;
+    const gap = horizontal
+      ? Math.max(0, sign > 0 ? b.left - a.right : a.left - b.right)
+      : Math.max(0, sign > 0 ? b.top - a.bottom : a.top - b.bottom);
+    const cross = horizontal
+      ? Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom))
+      : Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right));
+    const score = gap + cross * 4 + Math.abs(horizontal ? dy : dx) * 0.2;
+    if (score < bestScore) { best = node; bestScore = score; }
+  }
+  if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+}
+
+document.addEventListener('keydown', event => {
+  const current = document.activeElement;
+  const typing = current && current.tagName === 'INPUT';
+  if (event.key.startsWith('Arrow')) {
+    // Inside a text box, left/right moves the cursor until it reaches an end.
+    if (typing && event.key === 'ArrowLeft' && current.selectionStart > 0) return;
+    if (typing && event.key === 'ArrowRight' && current.selectionStart < current.value.length) return;
+    event.preventDefault();
+    move(event.key);
+  } else if (event.key === 'Enter' && typing) {
+    NovaBridge.showKeyboard();
+  }
+});
+
+// On TV, reaching the last tiles loads the next page.
+$('items').addEventListener('focusin', event => {
+  const index = Number(event.target.dataset.index);
+  if (shown < total && index >= shown - 6) renderItems(false);
+});
+
+$('add').addEventListener('click', () => showForm(null));
+$('back').addEventListener('click', showAccounts);
+$('cancel').addEventListener('click', showAccounts);
+$('save').addEventListener('click', save);
+$('typeXtream').addEventListener('click', () => setType('xtream'));
+$('typeM3u').addEventListener('click', () => setType('m3u'));
+$('confirmNo').addEventListener('click', () => { $('confirm').hidden = true; showAccounts(); });
+$('confirmYes').addEventListener('click', () => {
+  NovaBridge.deleteAccount(deleteId);
+  $('confirm').hidden = true;
+  showAccounts();
+});
+$('tabLive').addEventListener('click', () => { section = 'live'; loadSection(); });
+$('tabMovie').addEventListener('click', () => { section = 'movie'; loadSection(); });
+$('retry').addEventListener('click', loadSection);
+$('search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => renderItems(true), 250);
+});
+
+showAccounts();
+</script>
+</body>
+</html>
